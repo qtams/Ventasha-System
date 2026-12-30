@@ -1,0 +1,58 @@
+# Every push to main is tested, built and made live at https://ventasha.online.
+# A failed test or deploy leaves the live site as it was. See deploy/README.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5' # the same as the server
+          tools: composer
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Test the backend
+        working-directory: backend
+        run: |
+          composer install --no-interaction --no-progress
+          cp .env.example .env && php artisan key:generate
+          php artisan test
+
+      - name: Check the frontend
+        working-directory: frontend
+        run: npm ci && npm run lint
+
+      - name: Build
+        run: bash deploy/build.sh
+
+      - name: Deploy
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 600 /dev/null ~/deploy_key && printf '%s\n' "$DEPLOY_SSH_KEY" > ~/deploy_key
+          echo "[145.223.108.114]:65002 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBj+I//lMpeiFgSGOrY/kmMPNsHAWrzVbI2RW8t//9NZ" > ~/known_hosts
+          # With this key the server runs only ~/ventasha-deploy.sh, whatever is asked.
+          ssh -i ~/deploy_key -p 65002 -o UserKnownHostsFile=~/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes u299570605@145.223.108.114 < deploy/build/ventasha.tar.gz
+          rm -f ~/deploy_key
+
+      - name: Check the live site
+        run: curl -fsS https://ventasha.online/ -o /dev/null && curl -fsS https://ventasha.online/api/health

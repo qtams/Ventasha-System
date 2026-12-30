@@ -1,0 +1,126 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Blues from the sea in the resort logo. */
+  --color-ink: #0c2340;
+  --color-on-ink: #ffffff;
+  --color-muted: #4c6078;
+  --color-line: #d3e0ea;
+  --color-surface: #ffffff;
+  --color-ground: #eff6fa;
+  --color-hover: #e4eff6;
+  --color-accent: #0059ab;
+  --color-accent-dark: #0b3f82;
+  --color-sun: #ffd93b;
+  --color-danger: #b42318;
+  --color-success: #0a7a43;
+}
+
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-size: 15px;
+}
+
+:root { --toastify-font-family: var(--font-sans); --toastify-text-color-light: var(--color-ink); }
+
+button:not(:disabled) { cursor: pointer; }
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-sm font-medium outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply border-accent bg-accent text-white hover:bg-accent-dark; }
+  .btn-icon { @apply inline-flex size-10 items-center justify-center rounded-lg text-muted outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent; }
+  .field { @apply block min-h-10 w-full rounded-lg border border-line bg-surface px-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 sm:text-sm; }
+  .panel { @apply rounded-xl border border-line bg-surface; }
+  .th { @apply px-4 py-2.5 text-left text-sm font-medium text-muted; }
+  .td { @apply px-4 py-3 align-middle; }
+}
+
+/* Shared entrance and exit for toasts and dialogs. */
+@keyframes drop-in {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+@keyframes drop-out {
+  to { opacity: 0; transform: translateY(-8px); }
+}
+.drop-in, dialog[open] { animation: drop-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.drop-out { animation: drop-out 160ms ease-in both; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Keep a tiny duration so react-toastify still gets its animationend event. */
+  .drop-in, .drop-out, dialog[open] { animation-duration: 1ms; }
+}
+
+/* Entrance animations (AOS) wait in their start position until the intro is gone (components/VentashaIntro.jsx). */
+:root:has(.vt-intro) [data-aos] { opacity: 0 !important; }
+:root:has(.vt-intro) [data-aos='fade-up'] { transform: translate3d(0, 100px, 0) !important; }
+:root:has(.vt-intro) [data-aos='fade-down'] { transform: translate3d(0, -100px, 0) !important; }
+:root:has(.vt-intro) [data-aos='fade-right'] { transform: translate3d(-100px, 0, 0) !important; }
+@media (prefers-reduced-motion: reduce) {
+  [data-aos] { opacity: 1 !important; transform: none !important; transition: none !important; }
+}
+
+/* Wristbands (components/Wristband.jsx): real size, in millimetres. */
+.wristband {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 250mm;
+  height: 25mm;
+  overflow: hidden;
+  line-height: 1.15;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.wristband > * { position: relative; flex: none; }
+.wristband > .wristband-waves { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wristband-tab { display: grid; place-items: center; width: 14mm; height: 100%; background: #fff; border-right: 0.3mm dashed #777; color: #555; font-size: 7pt; writing-mode: vertical-rl; }
+.wristband-code { display: grid; place-items: center; width: 44mm; height: 100%; background: #fff; }
+.wristband-code svg { width: 40mm; height: auto; }
+.wristband-logo { width: 24mm; height: 23mm; margin-left: 2mm; object-fit: contain; }
+/* The words are faint on purpose, so the logo and colours stand out. */
+.wristband-guest, .wristband-time { opacity: 0.45; }
+.wristband-guest { width: 43mm; padding-left: 3mm; font-size: 8pt; font-weight: 600; }
+.wristband-guest strong { display: block; font-size: 25pt; line-height: 1.05; letter-spacing: -0.02em; white-space: nowrap; }
+.wristband-guest .wristband-long { font-size: 18pt; }
+.wristband-art { margin-left: 10mm; }
+.wristband-art svg { width: 18mm; height: 18mm; }
+.wristband-time { width: 39mm; padding-left: 2.5mm; font-size: 8pt; font-weight: 600; white-space: nowrap; }
+.wristband-time strong { font-size: 10.5pt; }
+
+/* A wristband shrunk to the width of its container. --shown = how much of its length to show.
+   tan(atan2(a, b)) is a / b as a plain number. */
+.wristband-preview { --shown: 250mm; container-type: inline-size; aspect-ratio: 10; overflow: hidden; }
+.wristband-preview.cropped { --shown: 198mm; aspect-ratio: 198 / 25; }
+.wristband-preview .wristband { transform: scale(tan(atan2(100cqw, var(--shown)))); transform-origin: 0 0; }
+
+/* Only the wristband sheet prints (components/WristbandDialog.jsx). */
+@page wristband { size: A4 landscape; margin: 8mm; }
+.wristband-sheet { display: none; }
+@media print {
+  body { background: #fff; }
+  body > *:not(.wristband-sheet) { display: none !important; }
+
+  /* Seven wristbands on a sideways A4 page, with a gap to cut along. */
+  .wristband-sheet { display: block; page: wristband; }
+  .wristband-sheet .wristband { margin-bottom: 2mm; outline: 0.2mm solid #999; break-inside: avoid; }
+}
+
+/* Phone scanner (components/PhoneScanner.jsx). */
+@layer components {
+  .scan-button { @apply grid size-12 place-items-center rounded-full bg-ink/60 text-white outline-none focus-visible:ring-2 focus-visible:ring-white; }
+}
+.scan-wave { display: block; width: 200%; height: 100%; animation: scan-drift 5s linear infinite; }
+.scan-wave-back { animation-direction: reverse; animation-duration: 3.5s; }
+.scan-tide { position: absolute; inset: auto 0 0; height: 100%; color: #00a9d4; opacity: 0.38; animation: scan-tide 2.6s ease-in-out infinite alternate; }
+.scan-tide .scan-wave { height: 24px; }
+.scan-tide::after { content: ''; position: absolute; inset: 23px 0 0; background: currentColor; }
+@keyframes scan-drift { to { transform: translateX(-50%); } }
+@keyframes scan-tide { from { transform: translateY(88%); } to { transform: translateY(4%); } }
+@media (prefers-reduced-motion: reduce) {
+  .scan-wave { animation: none; }
+  .scan-tide { animation: none; transform: translateY(80%); }
+}
